@@ -9,30 +9,30 @@
   "exports": {
     "./dx_intl": "./dx_intl/index.js"
   },
-  "packageManager": "pnpm@12.22.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "lint": "eslint",
+    "lint": "oxlint",
+    "typecheck": "tsc",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "test": "vitest run --coverage",
-    "build": "rm -rf dist/ && tsc && cp README.md dist/ && jq 'del(.scripts.prepare)' package.json > dist/package.json",
+    "build": "rm -rf dist/ && tsc -p tsconfig.build.json && cp README.md dist/ && jq 'del(.scripts.prepare)' package.json > dist/package.json",
     "prepare": "husky"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
-    "@vitest/eslint-plugin": "^1.6.28",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
-    "lint-staged": "^17.6.1",
-    "prettier": "^3.10.1",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
-    "vitest": "^5.1.1"
+    "lint-staged": "^17.7.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "tsrs": "^7.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
-    "*.js,*.ts": "eslint --cache --fix",
-    "*.{js,ts,css,md}": "prettier --write"
+    "*.{ts,js,mjs}": "oxlint --fix",
+    "*": "oxfmt --no-error-on-unmatched-pattern"
   }
 }

@@ -44,7 +44,8 @@ export interface ScoresParseEntryWithScore extends ScoresParseEntryWithoutScore 
 }
 
 export type ScoresParseEntry =
-  ScoresParseEntryWithoutScore | ScoresParseEntryWithScore
+  | ScoresParseEntryWithoutScore
+  | ScoresParseEntryWithScore
 
 export interface ParseScoresOptions {
   /** Number of categories (genres) expected on the page, default 6 */
@@ -94,15 +95,15 @@ export function parseScores(
           currentCategory: prev.currentCategory + 1,
         }
       }
-      const rawMusicDifficulty = (curr.className?.match(
-        /_(basic|advanced|expert|master|remaster)/,
-      ) ??
+      const rawMusicDifficulty = (
+        curr.className?.match(/_(basic|advanced|expert|master|remaster)/) ??
         curr
           .querySelector("div")
           ?.className?.match(/_(basic|advanced|expert|master|remaster)/) ?? [
           "",
           "",
-        ])[1]
+        ]
+      )[1]
       const category = prev.currentCategory
       const title = curr.querySelector(".music_name_block")?.textContent ?? ""
       const difficulty = [

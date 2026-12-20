@@ -36,3 +36,24 @@ import type {
 
 Played score entries include `dx_score` and `max_dx_score`. `dx_score` can be 0
 for charts that were only played before maimai DX.
+
+#### Development
+
+Requires Node 26 and pnpm (the version is pinned in `packageManager`).
+
+```sh
+pnpm install
+pnpm test          # vitest, including type tests
+pnpm typecheck     # tsc (TypeScript 7)
+pnpm lint          # oxlint, type-aware through tsrs
+pnpm format        # oxfmt; `pnpm format:check` to check only
+pnpm build         # emits dist/ from tsconfig.build.json
+```
+
+`tsconfig.json` type-checks `src`, `tests` and `vitest.config.ts` without
+emitting; `tsconfig.build.json` builds `src` only. A pre-commit hook runs
+`oxlint --fix` and `oxfmt` on staged files.
+
+In VS Code, install the recommended TypeScript 7 (`TypeScriptTeam.native-preview`)
+and Oxc (`oxc.oxc-vscode`) extensions; the built-in TypeScript support does not
+work with TypeScript 7.

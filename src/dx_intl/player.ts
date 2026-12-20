@@ -45,29 +45,37 @@ export function parsePlayer(content: string | Document): PlayerParseResult {
     document.querySelector(
       ".trophy_inner_block > span, .trophy_inner_block > div > div",
     )?.textContent ?? ""
-  const trophy = (document
-    .querySelector(".trophy_block")
-    ?.className.match(/Normal|Bronze|Silver|Gold|Rainbow/) ?? [
-    "",
-  ])[0].toLowerCase()
+  const trophy = (
+    document
+      .querySelector(".trophy_block")
+      ?.className.match(/Normal|Bronze|Silver|Gold|Rainbow/) ?? [""]
+  )[0].toLowerCase()
   const ratingBlock = document.querySelector(".rating_block")
   const rawRating = ratingBlock?.textContent ?? ""
-  const ratingImageRef = (document
-    .querySelector('img[src *= "/img/rating_base_"]')
-    ?.getAttribute("src")
-    ?.match(/_([a-z]+)\.png/) ?? ["", ""])[1]
-  const rawCourseRank = (document
-    .querySelector('img[src *= "/img/course/"]')
-    ?.getAttribute("src")
-    ?.match(/course_rank_([0-9]{2})/) ?? ["", ""])[1]
-  const rawClassRank = (document
-    .querySelector('img[src *= "/img/class/"]')
-    ?.getAttribute("src")
-    ?.match(/_([0-9]{2})/) ?? ["", ""])[1]
-  const rawGrade = (document
-    .querySelector('img[src *= "/img/grade_"]')
-    ?.getAttribute("src")
-    ?.match(/grade_([0-9]{2})/) ?? ["", ""])[1]
+  const ratingImageRef = (
+    document
+      .querySelector('img[src *= "/img/rating_base_"]')
+      ?.getAttribute("src")
+      ?.match(/_([a-z]+)\.png/) ?? ["", ""]
+  )[1]
+  const rawCourseRank = (
+    document
+      .querySelector('img[src *= "/img/course/"]')
+      ?.getAttribute("src")
+      ?.match(/course_rank_([0-9]{2})/) ?? ["", ""]
+  )[1]
+  const rawClassRank = (
+    document
+      .querySelector('img[src *= "/img/class/"]')
+      ?.getAttribute("src")
+      ?.match(/_([0-9]{2})/) ?? ["", ""]
+  )[1]
+  const rawGrade = (
+    document
+      .querySelector('img[src *= "/img/grade_"]')
+      ?.getAttribute("src")
+      ?.match(/grade_([0-9]{2})/) ?? ["", ""]
+  )[1]
   assertNonEmpty(cardName, "card_name")
   assertNonEmpty(title, "title")
   assertNonEmpty(trophy, "trophy")
