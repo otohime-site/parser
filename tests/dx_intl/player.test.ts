@@ -1,46 +1,16 @@
-import { expect, test } from "vitest"
+import { describe, expect, test } from "vitest"
 
 import { parsePlayer } from "../../src/dx_intl/index.js"
 import {
   playerContentOldGrade,
-  playerContentOldGradeWithMarquee,
+  playerContentWithMarquee,
   playerContentLegacyRating,
   playerContent,
   playerContentWithFriendCode,
 } from "./fixtures/player.js"
+import { replaceOnce } from "./helpers.js"
 
-test("Player with legacy rating and grade should parse successfully", () => {
-  expect(parsePlayer(playerContentOldGrade, "home")).toEqual({
-    card_name: "ＴＥＳＴ",
-    title: "Test Title",
-    trophy: "gold",
-    rating: 8500,
-    rating_legacy: true,
-    grade: 13,
-  })
-})
-test("Player with legacy rating and grade should parse successfully if title is a marquee", () => {
-  expect(parsePlayer(playerContentOldGradeWithMarquee)).toEqual({
-    card_name: "ＴＥＳＴ",
-    title: "打打打打打打打打打打打打打打打打打打打打打打打打",
-    trophy: "bronze",
-    rating: 10100,
-    rating_legacy: true,
-    grade: 21,
-  })
-})
-test("Player with legacy rating should parse successfully", () => {
-  expect(parsePlayer(playerContentLegacyRating)).toEqual({
-    card_name: "ＫＯＩＮＵ",
-    title: "京都府勢",
-    trophy: "bronze",
-    rating: 5316,
-    rating_legacy: true,
-    course_rank: 1,
-    class_rank: 4,
-  })
-})
-test("Player should parse successfully", () => {
+test("reads a player with a current rating and ranks", () => {
   expect(parsePlayer(playerContent)).toEqual({
     card_name: "ＫＯＩＮＵ",
     title: "京都府勢",
@@ -51,35 +21,175 @@ test("Player should parse successfully", () => {
     class_rank: 4,
   })
 })
-test("Player title should keep full-width spaces", () => {
-  expect(
-    parsePlayer(
-      playerContent.replace("<span>京都府勢</span>", "<span>\u3000</span>"),
-      "home",
-    ).title,
-  ).toBe("\u3000")
-})
-test("Player and friend code should parse successfully with friend code page", () => {
-  expect(parsePlayer(playerContentWithFriendCode, "friend_code")).toEqual({
-    card_name: "ＫＯＩＮＵ",
-    title: "奥義コネコネ習得中！",
-    trophy: "gold",
-    rating: 15389,
-    rating_legacy: false,
-    course_rank: 10,
-    class_rank: 16,
-    friend_code: "1234567890123",
+
+describe("title", () => {
+  test("reads a long title before it becomes a marquee", () => {
+    expect(parsePlayer(playerContentWithMarquee)).toEqual({
+      card_name: "ＫＯＩＮＵ",
+      title: "【速報】100万人目のマイマイマー誕生！【やったぜ☆】",
+      trophy: "silver",
+      rating: 15389,
+      rating_legacy: false,
+      course_rank: 10,
+      class_rank: 16,
+    })
+  })
+
+  // DXNET's JavaScript replaces the <span> of a long title with nested <div>s
+  test("still accepts a marquee title from the live DOM (legacy)", () => {
+    const title = "【速報】100万人目のマイマイマー誕生！【やったぜ☆】"
+    const html = replaceOnce(
+      playerContentWithMarquee,
+      `<span>${title}</span>`,
+      `<div style="display: block-inline; width: 336px; height: 24px; overflow: hidden;"><div style="float: left; white-space: nowrap; padding: 0px 336px;">${title}</div></div>`,
+    )
+    const document = new DOMParser().parseFromString(html, "text/html")
+    expect(parsePlayer(document)).toEqual(parsePlayer(playerContentWithMarquee))
+  })
+
+  test("keeps full-width spaces in the player title", () => {
+    expect(
+      parsePlayer(replaceOnce(playerContent, "京都府勢", "\u3000"), "home")
+        .title,
+    ).toBe("\u3000")
   })
 })
-test("Friend code should be required on the friend code page", () => {
-  expect(() => parsePlayer(playerContent, "friend_code")).toThrow("friend_code")
+
+const withRating = (color: string, rating: number) =>
+  replaceOnce(
+    replaceOnce(playerContent, "rating_base_gold", `rating_base_${color}`),
+    ">14323<",
+    `>${rating}<`,
+  )
+
+describe("rating", () => {
+  test.each([
+    ["green", 3000],
+    ["orange", 4000],
+    ["red", 7000],
+    ["purple", 10000],
+    ["bronze", 12000],
+    ["silver", 13000],
+    ["gold", 14000],
+    ["rainbow", 15000],
+  ])("treats a %s rating below %i as legacy", (color, threshold) => {
+    expect(parsePlayer(withRating(color, threshold - 1)).rating_legacy).toBe(
+      true,
+    )
+    expect(parsePlayer(withRating(color, threshold)).rating_legacy).toBe(false)
+  })
+
+  test("accepts a rating up to 17000", () => {
+    expect(parsePlayer(withRating("rainbow", 17000)).rating).toBe(17000)
+    expect(() => parsePlayer(withRating("rainbow", 17001))).toThrow(
+      "Assert failed for rating",
+    )
+  })
 })
 
-test("rank validation identifies the result field", () => {
-  expect(() =>
-    parsePlayer(playerContent.replace("course_rank_01", "course_rank_99")),
-  ).toThrow(/course_rank/)
-  expect(() =>
-    parsePlayer(playerContent.replace("class_rank_s_04", "class_rank_s_99")),
-  ).toThrow(/class_rank/)
+describe("course and class ranks", () => {
+  test("names the result field when a rank is out of range", () => {
+    expect(() =>
+      parsePlayer(
+        replaceOnce(playerContent, "course_rank_01", "course_rank_99"),
+      ),
+    ).toThrow(/course_rank/)
+    expect(() =>
+      parsePlayer(
+        replaceOnce(playerContent, "class_rank_s_04", "class_rank_s_99"),
+      ),
+    ).toThrow(/class_rank/)
+  })
+
+  test("rejects the unused course rank 11", () => {
+    expect(() =>
+      parsePlayer(
+        replaceOnce(playerContent, "course_rank_01", "course_rank_11"),
+      ),
+    ).toThrow("11 is not a expected course rank value")
+  })
+})
+
+describe("friend code", () => {
+  test("reads the friend code on the friend code page", () => {
+    expect(parsePlayer(playerContentWithFriendCode, "friend_code")).toEqual({
+      card_name: "ＫＯＩＮＵ",
+      title: "奥義コネコネ習得中！",
+      trophy: "gold",
+      rating: 15389,
+      rating_legacy: false,
+      course_rank: 10,
+      class_rank: 16,
+      friend_code: "1234567890123",
+    })
+  })
+
+  test("keeps leading zeros in the friend code", () => {
+    const html = replaceOnce(
+      playerContentWithFriendCode,
+      "1234567890123",
+      "0034567890123",
+    )
+    expect(parsePlayer(html, "friend_code").friend_code).toBe("0034567890123")
+  })
+
+  test("requires a friend code on the friend code page", () => {
+    expect(() => parsePlayer(playerContent, "friend_code")).toThrow(
+      "friend_code",
+    )
+  })
+
+  test.each([
+    ["12 digits", "123456789012"],
+    ["14 digits", "12345678901234"],
+    ["letters", "123456789012a"],
+  ])("rejects a friend code with %s", (_, friendCode) => {
+    const html = replaceOnce(
+      playerContentWithFriendCode,
+      "1234567890123",
+      friendCode,
+    )
+    expect(() => parsePlayer(html, "friend_code")).toThrow(
+      "Cannot get the value of friend_code",
+    )
+  })
+})
+
+const withGrade = (grade: string) =>
+  replaceOnce(playerContentOldGrade, "grade_13", `grade_${grade}`)
+
+describe("older versions", () => {
+  test("reads a player with a legacy rating and ranks", () => {
+    expect(parsePlayer(playerContentLegacyRating)).toEqual({
+      card_name: "ＫＯＩＮＵ",
+      title: "京都府勢",
+      trophy: "bronze",
+      rating: 5316,
+      rating_legacy: true,
+      course_rank: 1,
+      class_rank: 4,
+    })
+  })
+
+  test("reads a player with a legacy rating and grade", () => {
+    expect(parsePlayer(playerContentOldGrade, "home")).toEqual({
+      card_name: "ＴＥＳＴ",
+      title: "Test Title",
+      trophy: "gold",
+      rating: 8500,
+      rating_legacy: true,
+      grade: 13,
+    })
+  })
+
+  test("accepts a grade from 1 to 25", () => {
+    expect(parsePlayer(withGrade("01"))).toMatchObject({ grade: 1 })
+    expect(parsePlayer(withGrade("25"))).toMatchObject({ grade: 25 })
+    expect(() => parsePlayer(withGrade("00"))).toThrow(
+      "Assert failed for grade",
+    )
+    expect(() => parsePlayer(withGrade("26"))).toThrow(
+      "Assert failed for grade",
+    )
+  })
 })
