@@ -1,62 +1,35 @@
-import { assertNonEmpty, assertBetween } from "../utils.js"
+import { assertNonEmpty, assertBetween } from "../assert.js"
+import { toDocument } from "../dom.js"
+import type { Player, PlayerBase } from "./types.js"
 
-export interface PlayerParseResultBase {
-  card_name: string
-  rating: number
-  // Who did not play the new version yet
-  // will stay the previous rating
-  rating_legacy: boolean
-  title: string
-  trophy: "normal" | "bronze" | "silver" | "gold" | "rainbow"
-}
+const isLegacyRating = (rating: number, ratingColor: string): boolean =>
+  (ratingColor === "green" && rating < 3000) ||
+  (ratingColor === "orange" && rating < 4000) ||
+  (ratingColor === "red" && rating < 7000) ||
+  (ratingColor === "purple" && rating < 10000) ||
+  (ratingColor === "bronze" && rating < 12000) ||
+  (ratingColor === "silver" && rating < 13000) ||
+  (ratingColor === "gold" && rating < 14000) ||
+  (ratingColor === "rainbow" && rating < 15000)
 
-export interface PlayerParseResultLegacy extends PlayerParseResultBase {
-  grade: number
-}
-
-export interface PlayerParseResultNew extends PlayerParseResultBase {
-  course_rank: number
-  class_rank: number
-}
-
-const isLegacyRating = (rating: number, ref: string): boolean =>
-  (ref === "green" && rating < 3000) ||
-  (ref === "orange" && rating < 4000) ||
-  (ref === "red" && rating < 7000) ||
-  (ref === "purple" && rating < 10000) ||
-  (ref === "bronze" && rating < 12000) ||
-  (ref === "silver" && rating < 13000) ||
-  (ref === "gold" && rating < 14000) ||
-  (ref === "rainbow" && rating < 15000)
-
-export type PlayerParseResult = PlayerParseResultLegacy | PlayerParseResultNew
-
-// DXNET has three pages with same player data but with extra data:
-// Home: Comment and selected character
-// Friend Code: Friend code
-// Player Data: Play count in this version / after DX
-// We may expand the functionality later but now only `friend_code` used in server
-// is supported.
-
-export function parsePlayer(
-  content: string | Document,
-  page?: "home",
-): PlayerParseResult
+// Three DXNET pages share the same player data. Home also shows the comment
+// and selected character, Friend Code shows the friend code, and Player Data
+// shows play counts for the current version and since DX.
+// Of these extras, we currently parse only the friend code.
+// For play counts, try document.querySelector(".basic_block ~ div:not(.clearfix)")
+export function parsePlayer(content: string | Document, page?: "home"): Player
 export function parsePlayer(
   content: string | Document,
   page: "friend_code",
-): PlayerParseResult & { friend_code: string }
+): Player & { friend_code: string }
 
 export function parsePlayer(
   content: string | Document,
   page: "home" | "friend_code" = "home",
-): PlayerParseResult & {
+): Player & {
   friend_code?: string // avoid number issue like missing leading zero
 } {
-  const document =
-    typeof content === "string"
-      ? new DOMParser().parseFromString(content, "text/html")
-      : content
+  const document = toDocument(content)
 
   const cardName = document.querySelector(".name_block")?.textContent ?? ""
   // On marquee mode, the title will use another HTML structure...
@@ -71,9 +44,9 @@ export function parsePlayer(
       .querySelector(".trophy_block")
       ?.className.match(/Normal|Bronze|Silver|Gold|Rainbow/) ?? [""]
   )[0].toLowerCase()
-  const ratingBlock = document.querySelector(".rating_block")
-  const rawRating = ratingBlock?.textContent ?? ""
-  const ratingImageRef = (
+  const ratingElement = document.querySelector(".rating_block")
+  const rawRating = ratingElement?.textContent ?? ""
+  const ratingColor = (
     document
       .querySelector('img[src *= "/img/rating_base_"]')
       ?.getAttribute("src")
@@ -101,7 +74,7 @@ export function parsePlayer(
   assertNonEmpty(title, "title")
   assertNonEmpty(trophy, "trophy")
   assertNonEmpty(rawRating, "rating")
-  assertNonEmpty(ratingImageRef, "ratingImageRef")
+  assertNonEmpty(ratingColor, "ratingColor")
 
   // To make TypeScript happy
   if (
@@ -116,54 +89,49 @@ export function parsePlayer(
 
   const rating = parseInt(rawRating, 10)
 
-  let dataResult: PlayerParseResult
+  const base: PlayerBase = {
+    card_name: cardName,
+    title,
+    trophy,
+    rating,
+    rating_legacy: isLegacyRating(rating, ratingColor),
+  }
+  let player: Player
 
   if (rawGrade.length > 0) {
     // old record, assert rating 14999
     const grade = parseInt(rawGrade, 10)
     assertBetween(rating, 0, 14999, "rating")
     assertBetween(grade, 1, 25, "grade")
-    dataResult = {
-      card_name: cardName,
-      title,
-      trophy,
-      rating,
-      rating_legacy: isLegacyRating(rating, ratingImageRef),
+    player = {
+      ...base,
       grade,
     }
   } else if (rawCourseRank.length > 0 && rawClassRank.length > 0) {
     const courseRank = parseInt(rawCourseRank, 10)
     const classRank = parseInt(rawClassRank, 10)
     assertBetween(rating, 0, 17000, "rating")
-    assertBetween(courseRank, 0, 23, "courseRank")
-    assertBetween(classRank, 0, 25, "classRank")
+    assertBetween(courseRank, 0, 23, "course_rank")
+    assertBetween(classRank, 0, 25, "class_rank")
     if (courseRank === 11) {
       throw new Error("11 is not a expected course rank value")
     }
-    dataResult = {
-      card_name: cardName,
-      title,
-      trophy,
-      rating,
-      rating_legacy: isLegacyRating(rating, ratingImageRef),
+    player = {
+      ...base,
       course_rank: courseRank,
       class_rank: classRank,
     }
   } else {
     throw new Error("Cannot get the course/class ranks!")
   }
-  switch (page) {
-    case "friend_code":
-      const friendCode = (
-        (document.querySelector(".friend_code_icon + div")?.textContent ?? "")
-          .trim()
-          .match(/^([0-9]{13})$/) ?? ["", ""]
-      )[1]
-      assertNonEmpty(friendCode, "friend_code")
-      return { ...dataResult, friend_code: friendCode }
-    // For play count, try
-    // document.querySelector(".basic_block ~ div:not(.clearfix)")
-    default:
-      return dataResult
+  if (page === "friend_code") {
+    const friendCode =
+      document.querySelector(".friend_code_icon + div")?.textContent?.trim() ??
+      ""
+    if (!/^[0-9]{13}$/.test(friendCode)) {
+      throw new Error("Cannot get the value of friend_code")
+    }
+    return { ...player, friend_code: friendCode }
   }
+  return player
 }

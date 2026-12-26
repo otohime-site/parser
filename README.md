@@ -22,9 +22,9 @@ playerWithFriendCode.friend_code // "1234567890123"
 
 // Providing text from https://maimaidx-eng.com/maimai-mobile/record/musicGenre/search/?genre=99&diff=3...
 import { parseScores } from "@otohime-site/parser/dx_intl"
-// Played charts only, typed as ScoresParseEntryWithScore[]
+// Played charts only, typed as ChartWithScore[]
 const scores = parseScores(scoresText)
-// Also include unplayed charts, typed as ScoresParseEntry[]
+// Also include unplayed charts, typed as ChartEntry[]
 const allScores = parseScores(scoresText, { includeUnplayed: true })
 ```
 
@@ -32,14 +32,27 @@ All functions and result types are exported from `@otohime-site/parser/dx_intl`:
 
 ```ts
 import type {
-  PlayerParseResult,
-  ScoresParseEntry,
-  ScoresParseEntryWithScore,
+  Player,
+  ChartEntry,
+  ChartWithScore,
 } from "@otohime-site/parser/dx_intl"
 ```
 
 Played score entries include `dx_score` and `max_dx_score`. `dx_score` can be 0
 for charts that were only played before maimai DX.
+
+The original `PlayerParseResult*` and `ScoresParseEntry*` type names remain
+available as aliases for existing consumers.
+
+#### Naming conventions
+
+Use camelCase for local variables, functions, and parser options, PascalCase
+for types and interfaces, and UPPER_SNAKE_CASE for module constants.
+
+Keep parsed data properties in snake_case to match the Otohime GraphQL schema
+and PostgreSQL columns. For example, the local variable `dxScore` becomes
+`dx_score` in the result so the bookmarklet can pass it directly to Hasura.
+Game identifiers such as `dx_intl` also follow the shared Otohime naming convention.
 
 #### Development
 
