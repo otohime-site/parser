@@ -16,6 +16,10 @@ It is currently tested up to maimai DX MAGiCAL.
 import { parsePlayer } from "@otohime-site/parser/dx_intl"
 const player = parsePlayer(playerText)
 
+// Providing text from https://maimaidx-eng.com/maimai-mobile/friend/userFriendCode/
+const playerWithFriendCode = parsePlayer(friendCodeText, "friend_code")
+playerWithFriendCode.friend_code // "1234567890123"
+
 // Providing text from https://maimaidx-eng.com/maimai-mobile/record/musicGenre/search/?genre=99&diff=3...
 import { parseScores } from "@otohime-site/parser/dx_intl"
 // Played charts only, typed as ScoresParseEntryWithScore[]

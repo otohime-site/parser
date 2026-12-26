@@ -31,7 +31,28 @@ const isLegacyRating = (rating: number, ref: string): boolean =>
 
 export type PlayerParseResult = PlayerParseResultLegacy | PlayerParseResultNew
 
-export function parsePlayer(content: string | Document): PlayerParseResult {
+// DXNET has three pages with same player data but with extra data:
+// Home: Comment and selected character
+// Friend Code: Friend code
+// Player Data: Play count in this version / after DX
+// We may expand the functionality later but now only `friend_code` used in server
+// is supported.
+
+export function parsePlayer(
+  content: string | Document,
+  page?: "home",
+): PlayerParseResult
+export function parsePlayer(
+  content: string | Document,
+  page: "friend_code",
+): PlayerParseResult & { friend_code: string }
+
+export function parsePlayer(
+  content: string | Document,
+  page: "home" | "friend_code" = "home",
+): PlayerParseResult & {
+  friend_code?: string // avoid number issue like missing leading zero
+} {
   const document =
     typeof content === "string"
       ? new DOMParser().parseFromString(content, "text/html")
@@ -82,13 +103,6 @@ export function parsePlayer(content: string | Document): PlayerParseResult {
   assertNonEmpty(rawRating, "rating")
   assertNonEmpty(ratingImageRef, "ratingImageRef")
 
-  if (
-    rawGrade.length === 0 &&
-    (rawCourseRank.length === 0 || rawClassRank.length === 0)
-  ) {
-    throw new Error("Cannot get the course/class ranks!")
-  }
-
   // To make TypeScript happy
   if (
     trophy !== "normal" &&
@@ -102,12 +116,14 @@ export function parsePlayer(content: string | Document): PlayerParseResult {
 
   const rating = parseInt(rawRating, 10)
 
+  let dataResult: PlayerParseResult
+
   if (rawGrade.length > 0) {
     // old record, assert rating 14999
     const grade = parseInt(rawGrade, 10)
     assertBetween(rating, 0, 14999, "rating")
     assertBetween(grade, 1, 25, "grade")
-    return {
+    dataResult = {
       card_name: cardName,
       title,
       trophy,
@@ -115,22 +131,39 @@ export function parsePlayer(content: string | Document): PlayerParseResult {
       rating_legacy: isLegacyRating(rating, ratingImageRef),
       grade,
     }
+  } else if (rawCourseRank.length > 0 && rawClassRank.length > 0) {
+    const courseRank = parseInt(rawCourseRank, 10)
+    const classRank = parseInt(rawClassRank, 10)
+    assertBetween(rating, 0, 17000, "rating")
+    assertBetween(courseRank, 0, 23, "courseRank")
+    assertBetween(classRank, 0, 25, "classRank")
+    if (courseRank === 11) {
+      throw new Error("11 is not a expected course rank value")
+    }
+    dataResult = {
+      card_name: cardName,
+      title,
+      trophy,
+      rating,
+      rating_legacy: isLegacyRating(rating, ratingImageRef),
+      course_rank: courseRank,
+      class_rank: classRank,
+    }
+  } else {
+    throw new Error("Cannot get the course/class ranks!")
   }
-  const courseRank = parseInt(rawCourseRank, 10)
-  const classRank = parseInt(rawClassRank, 10)
-  assertBetween(rating, 0, 17000, "rating")
-  assertBetween(courseRank, 0, 23, "courseRank")
-  assertBetween(classRank, 0, 25, "classRank")
-  if (courseRank === 11) {
-    throw new Error("11 is not a expected course rank value")
-  }
-  return {
-    card_name: cardName,
-    title,
-    trophy,
-    rating,
-    rating_legacy: isLegacyRating(rating, ratingImageRef),
-    course_rank: courseRank,
-    class_rank: classRank,
+  switch (page) {
+    case "friend_code":
+      const friendCode = (
+        (document.querySelector(".friend_code_icon + div")?.textContent ?? "")
+          .trim()
+          .match(/^([0-9]{13})$/) ?? ["", ""]
+      )[1]
+      assertNonEmpty(friendCode, "friend_code")
+      return { ...dataResult, friend_code: friendCode }
+    // For play count, try
+    // document.querySelector(".basic_block ~ div:not(.clearfix)")
+    default:
+      return dataResult
   }
 }
