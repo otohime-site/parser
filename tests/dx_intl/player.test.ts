@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest"
+import { describe, expect, expectTypeOf, test } from "vitest"
 
-import { parsePlayer } from "../../src/dx_intl/index.js"
+import { parsePlayer, type Player } from "../../src/dx_intl/index.js"
 import {
   playerContentOldGrade,
   playerContentWithMarquee,
@@ -231,5 +231,28 @@ describe("older versions", () => {
     expect(() => parsePlayer(withGrade("26"))).toThrow(
       "Assert failed for grade",
     )
+  })
+})
+
+const parsePage = (page: "home" | "friend_code") =>
+  parsePlayer(playerContentWithFriendCode, page)
+
+describe("types", () => {
+  test("narrows the return type based on page", () => {
+    expectTypeOf(parsePlayer(playerContent)).toEqualTypeOf<Player>()
+    expectTypeOf(parsePlayer(playerContent, "home")).toEqualTypeOf<Player>()
+    expectTypeOf(
+      parsePlayer(playerContentWithFriendCode, "friend_code"),
+    ).toEqualTypeOf<Player & { friend_code: string }>()
+  })
+
+  test("accepts a page known only at runtime", () => {
+    expectTypeOf(parsePage).returns.toEqualTypeOf<
+      Player & { friend_code?: string }
+    >()
+  })
+
+  test("allows a home page result as the general return type", () => {
+    expectTypeOf<Player>().toExtend<ReturnType<typeof parsePlayer>>()
   })
 })

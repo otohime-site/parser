@@ -22,7 +22,10 @@ export function parsePlayer(
   content: string | Document,
   page: "friend_code",
 ): Player & { friend_code: string }
-
+export function parsePlayer(
+  content: string | Document,
+  page?: "home" | "friend_code",
+): Player & { friend_code?: string }
 export function parsePlayer(
   content: string | Document,
   page: "home" | "friend_code" = "home",
