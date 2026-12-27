@@ -10,6 +10,12 @@ import {
 } from "./fixtures/player.js"
 import { replaceOnce } from "./helpers.js"
 
+test("requires the player block", () => {
+  expect(() => parsePlayer("<div></div>")).toThrow(
+    "Cannot find the player data",
+  )
+})
+
 test("reads a player with a current rating and ranks", () => {
   expect(parsePlayer(playerContent)).toEqual({
     card_name: "ＫＯＩＮＵ",
@@ -19,6 +25,7 @@ test("reads a player with a current rating and ranks", () => {
     rating_legacy: false,
     course_rank: 1,
     class_rank: 4,
+    icon: "513dc5cb9f0ca1c7",
   })
 })
 
@@ -32,6 +39,7 @@ describe("title", () => {
       rating_legacy: false,
       course_rank: 10,
       class_rank: 16,
+      icon: "b945461ff5d69b7f",
     })
   })
 
@@ -110,6 +118,35 @@ describe("course and class ranks", () => {
   })
 })
 
+describe("icon", () => {
+  test("requires an icon", () => {
+    expect(() =>
+      parsePlayer(replaceOnce(playerContent, "/img/Icon/", "/img/Other/")),
+    ).toThrow("Cannot get the value of icon")
+  })
+
+  test.each([
+    ["15 characters", "513dc5cb9f0ca1c"],
+    ["17 characters", "513dc5cb9f0ca1c70"],
+  ])("rejects an icon with %s", (_, icon) => {
+    expect(() =>
+      parsePlayer(replaceOnce(playerContent, "513dc5cb9f0ca1c7", icon)),
+    ).toThrow("Cannot get the value of icon")
+  })
+
+  test("rejects an icon with another extension after .png", () => {
+    expect(() =>
+      parsePlayer(
+        replaceOnce(
+          playerContent,
+          "513dc5cb9f0ca1c7.png",
+          "513dc5cb9f0ca1c7.png.bak",
+        ),
+      ),
+    ).toThrow("Cannot get the value of icon")
+  })
+})
+
 describe("friend code", () => {
   test("reads the friend code on the friend code page", () => {
     expect(parsePlayer(playerContentWithFriendCode, "friend_code")).toEqual({
@@ -121,6 +158,7 @@ describe("friend code", () => {
       course_rank: 10,
       class_rank: 16,
       friend_code: "1234567890123",
+      icon: "b945461ff5d69b7f",
     })
   })
 
@@ -168,6 +206,7 @@ describe("older versions", () => {
       rating_legacy: true,
       course_rank: 1,
       class_rank: 4,
+      icon: "513dc5cb9f0ca1c7",
     })
   })
 
@@ -179,6 +218,7 @@ describe("older versions", () => {
       rating: 8500,
       rating_legacy: true,
       grade: 13,
+      icon: "513dc5cb9f0ca1c7",
     })
   })
 

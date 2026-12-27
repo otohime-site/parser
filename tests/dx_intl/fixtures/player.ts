@@ -1,5 +1,6 @@
 export const playerContentOldGrade = `
 <div class="basic_block p_10 p_b_5 f_0">
+  <img src="https://maimaidx.jp/maimai-mobile/img/Icon/513dc5cb9f0ca1c7.png" class="w_112 f_l"/>
   <div class="p_l_10 f_l">
     <div class="trophy_block trophy_Gold p_3 t_c f_0">
       <div class="trophy_inner_block f_13">

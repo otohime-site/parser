@@ -59,10 +59,13 @@ Use `parsePlayer(content)` for the home page (`/maimai-mobile/home/`).
 It reads long titles from both the original HTML and the scrolling marquee
 that DX NET creates in the browser.
 
-Every `Player` has `card_name`, `title`, `trophy`, `rating`, and `rating_legacy`.
+Every `Player` has `card_name`, `title`, `trophy`, `rating`, `rating_legacy` and `icon`.
 Check for `grade` to distinguish older profiles from those with ranks.
 A player with ranks can still have a rating carried over from a previous
 version (`rating_legacy: true`).
+
+The `icon` is the image's 16-character filename without the `.png`
+extension, e.g. `513dc5cb9f0ca1c7`.
 
 ```ts
 if ("grade" in player) {

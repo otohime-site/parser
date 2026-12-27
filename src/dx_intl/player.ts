@@ -30,51 +30,63 @@ export function parsePlayer(
   friend_code?: string // avoid number issue like missing leading zero
 } {
   const document = toDocument(content)
+  // For all supported pages, the player block will be the only `.basic_block`.
+  const playerElement = document.querySelector(".basic_block")
+  if (!playerElement) {
+    throw new Error("Cannot find the player data")
+  }
 
-  const cardName = document.querySelector(".name_block")?.textContent ?? ""
+  const cardName = playerElement.querySelector(".name_block")?.textContent ?? ""
   // On marquee mode, the title will use another HTML structure...
   // Do not trim: a gold title consists of full-width spaces (U+3000), the
   // officially listed name of the song by x0o0x_ known as "Kisaragi Station"
   const title =
-    document.querySelector(
+    playerElement.querySelector(
       ".trophy_inner_block > span, .trophy_inner_block > div > div",
     )?.textContent ?? ""
   const trophy = (
-    document
+    playerElement
       .querySelector(".trophy_block")
       ?.className.match(/Normal|Bronze|Silver|Gold|Rainbow/) ?? [""]
   )[0].toLowerCase()
-  const ratingElement = document.querySelector(".rating_block")
-  const rawRating = ratingElement?.textContent ?? ""
+  const rawRating =
+    playerElement.querySelector(".rating_block")?.textContent ?? ""
   const ratingColor = (
-    document
+    playerElement
       .querySelector('img[src *= "/img/rating_base_"]')
       ?.getAttribute("src")
       ?.match(/_([a-z]+)\.png/) ?? ["", ""]
   )[1]
   const rawCourseRank = (
-    document
+    playerElement
       .querySelector('img[src *= "/img/course/"]')
       ?.getAttribute("src")
       ?.match(/course_rank_([0-9]{2})/) ?? ["", ""]
   )[1]
   const rawClassRank = (
-    document
+    playerElement
       .querySelector('img[src *= "/img/class/"]')
       ?.getAttribute("src")
       ?.match(/_([0-9]{2})/) ?? ["", ""]
   )[1]
   const rawGrade = (
-    document
+    playerElement
       .querySelector('img[src *= "/img/grade_"]')
       ?.getAttribute("src")
       ?.match(/grade_([0-9]{2})/) ?? ["", ""]
+  )[1]
+  const icon = (
+    playerElement
+      .querySelector('img[src *= "/img/Icon/"]')
+      ?.getAttribute("src")
+      ?.match(/\/([0-9a-z]{16})\.png$/) ?? ["", ""]
   )[1]
   assertNonEmpty(cardName, "card_name")
   assertNonEmpty(title, "title")
   assertNonEmpty(trophy, "trophy")
   assertNonEmpty(rawRating, "rating")
-  assertNonEmpty(ratingColor, "ratingColor")
+  assertNonEmpty(ratingColor, "rating_color")
+  assertNonEmpty(icon, "icon")
 
   // To make TypeScript happy
   if (
@@ -95,6 +107,7 @@ export function parsePlayer(
     trophy,
     rating,
     rating_legacy: isLegacyRating(rating, ratingColor),
+    icon,
   }
   let player: Player
 
@@ -126,8 +139,9 @@ export function parsePlayer(
   }
   if (page === "friend_code") {
     const friendCode =
-      document.querySelector(".friend_code_icon + div")?.textContent?.trim() ??
-      ""
+      document
+        .querySelector(".town_block .friend_code_icon + div")
+        ?.textContent?.trim() ?? ""
     if (!/^[0-9]{13}$/.test(friendCode)) {
       throw new Error("Cannot get the value of friend_code")
     }

@@ -5,6 +5,7 @@ export interface PlayerBase {
   rating_legacy: boolean
   title: string
   trophy: "normal" | "bronze" | "silver" | "gold" | "rainbow"
+  icon: string
 }
 
 export interface PlayerWithGrade extends PlayerBase {
